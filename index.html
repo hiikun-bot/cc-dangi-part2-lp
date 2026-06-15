@@ -1,0 +1,922 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Claude Code 談義 Part2｜経験・記録・設計・分業｜HARUKA FILM</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+  <style>
+/* tokens.css inlined for distribution */
+/* =============================================================
+   HARUKA FILM ブランドトークン
+   出典: haruka-film-tonma-slides/BRAND.md (テック × シネマ路線)
+   ここで定義した CSS 変数を全スタイルで参照する。
+   色を変えたいときは原則このファイルだけ触ればよい。
+   ============================================================= */
+
+:root {
+  /* --- プライマリ --------------------------------------------- */
+  --c-teal: #4ECDC4;        /* Brand Teal : 主役色・ロゴ・ボタン・見出し下線 */
+  --c-teal-deep: #2D7A75;   /* Deep Teal  : 濃色背景・サブ装飾 */
+  --c-white: #FFFFFF;       /* Pure White : ラインアート・反転テキスト */
+
+  /* --- 鮮やか系（壁紙 hero-bg.png のアクア基調に合わせて追加） --- */
+  --c-aqua:       #5FE0D8;  /* 明るく鮮やかなアクア（ハイライト寄り） */
+  --c-aqua-light: #A8EDE8;  /* さらに明るいアクア（左上ハイライト） */
+  --c-aqua-vivid: #2DC4B8;  /* 彩度の高いビビッドティール（アクセント強調） */
+  --c-aqua-deep:  #1E9A91;  /* 濃いめアクア（濃色グラデの底） */
+
+  /* --- セカンダリ --------------------------------------------- */
+  --c-mist: #E0F7F5;        /* Mist Teal  : 明るい背景・カードベース */
+  --c-abyss: #0F3D3A;       /* Abyss Teal : 濃色背景・フッター */
+  --c-ink: #1A1A1A;         /* Ink        : 本文 */
+  --c-slate: #5A6B6A;       /* Slate      : 補足テキスト */
+  --c-border: #D6E5E3;      /* Mist Gray  : 区切り線 */
+
+  /* --- 派生・透過レイヤー（モチーフの重なり表現用） ----------- */
+  --c-teal-08: rgba(78, 205, 196, 0.08);
+  --c-teal-15: rgba(78, 205, 196, 0.15);
+  --c-teal-30: rgba(78, 205, 196, 0.30);
+  --c-white-10: rgba(255, 255, 255, 0.10);
+  --c-white-60: rgba(255, 255, 255, 0.60);
+
+  /* --- グラデーション（表紙・装飾用） ------------------------- */
+  --grad-brand: linear-gradient(135deg, #4ECDC4 0%, #2D7A75 100%);
+  --grad-abyss: linear-gradient(160deg, #0F3D3A 0%, #06201E 100%);
+  --grad-mist:  linear-gradient(180deg, #FFFFFF 0%, #E0F7F5 100%);
+
+  /* 鮮やかなアクアのグラデ（ヒーロー／CTAのビビッド表現用） */
+  --grad-aqua:     linear-gradient(135deg, #A8EDE8 0%, #5FE0D8 45%, #2DC4B8 100%);
+  --grad-aqua-cta: linear-gradient(135deg, #5FE0D8 0%, #2DC4B8 55%, #1E9A91 100%);
+
+  /* --- フォント ----------------------------------------------- */
+  /* eri design に倣い、全用途を Noto Sans JP に統一（ウェイトで強弱）。
+     見出し=700/900、本文=400/500、数字=900。シンプルが一番ダサくならない。 */
+  --font-heading: "Noto Sans JP", sans-serif;  /* 見出し */
+  --font-body:    "Noto Sans JP", sans-serif;  /* 本文 */
+  --font-en:      "Noto Sans JP", sans-serif;  /* 欧文ラベル（大文字＋字間で見せる） */
+  --font-mono:    "Noto Sans JP", sans-serif;  /* 旧mono用途（開催情報など） */
+  --font-num:     "Noto Sans JP", sans-serif;  /* 数字・実績訴求 */
+
+  /* --- タイポスケール（clamp で可変・レスポンシブ） ----------- */
+  --fs-hero:    clamp(2.4rem, 6vw, 4.5rem);
+  --fs-h2:      clamp(1.8rem, 4vw, 3rem);
+  --fs-h3:      clamp(1.3rem, 2.4vw, 1.8rem);
+  --fs-lead:    clamp(1.05rem, 1.8vw, 1.3rem);
+  --fs-body:    1rem;
+  --fs-small:   0.875rem;
+  --fs-eyebrow: 0.8rem;     /* セクション上部の英字ラベル */
+
+  /* --- 余白・レイアウト --------------------------------------- */
+  --space-section: clamp(4rem, 9vw, 8rem);  /* セクション上下の余白 */
+  --container:     1140px;                  /* コンテンツ最大幅 */
+  --container-narrow: 760px;                /* 読み物系の狭い幅 */
+  --gutter:        clamp(1.25rem, 4vw, 3rem);
+
+  /* --- 角丸・影 ----------------------------------------------- */
+  --radius-sm: 8px;
+  --radius:    16px;
+  --radius-lg: 28px;
+  --shadow-sm: 0 2px 8px rgba(15, 61, 58, 0.06);
+  --shadow:    0 12px 32px rgba(15, 61, 58, 0.10);
+  --shadow-lg: 0 24px 64px rgba(15, 61, 58, 0.16);
+
+  /* --- モーション --------------------------------------------- */
+  --ease:    cubic-bezier(0.22, 1, 0.36, 1); /* 上品に減速するイージング */
+  --dur:     0.6s;
+  --dur-fast: 0.3s;
+}
+
+</style>
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: var(--font-body);
+      color: var(--c-ink);
+      background: #fff;
+      -webkit-font-smoothing: antialiased;
+      line-height: 1.7;
+    }
+    img { display: block; max-width: 100%; }
+
+    /* ===== 進捗バー・ロゴ・ヒント ===== */
+    .ui-progress { position: fixed; top:0; left:0; height:5px; width:0; background: var(--c-aqua-vivid); z-index:100; transition: width .12s linear; }
+    .ui-logo { position: fixed; top: 16px; right: 22px; color: var(--c-teal-deep); font-size:.78rem; font-weight:800; letter-spacing:.12em; z-index:90; mix-blend-mode: difference; opacity:.85;}
+    .ui-tip {
+      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+      background: rgba(6,32,30,.82); color:#fff; font-size:.8rem; font-weight:600; letter-spacing:.04em;
+      padding:.5em 1.2em; border-radius:999px; z-index:90; backdrop-filter: blur(4px);
+      transition: opacity .5s var(--ease);
+    }
+    .ui-tip.hide { opacity:0; pointer-events:none; }
+
+    /* ===== 現在地ステッパー（スクロールで「今ここ」が動く） ===== */
+    .stepper { position: fixed; left: 18px; top: 50%; transform: translateY(-50%); z-index: 95; }
+    .stepper ol {
+      list-style: none; display: grid; gap: .15rem; padding: .55rem .65rem;
+      background: rgba(255,255,255,.72); backdrop-filter: blur(8px);
+      border: 1px solid var(--c-border); border-radius: 16px; box-shadow: 0 8px 28px rgba(6,32,30,.12);
+    }
+    .stepper li {
+      display: flex; align-items: center; gap: .55rem; padding: .34rem .3rem;
+      font-weight: 800; font-size: .84rem; color: var(--c-slate); opacity: .6;
+      transition: opacity .35s var(--ease), color .35s var(--ease);
+    }
+    .stepper .dot {
+      flex: 0 0 auto; width: 1.7em; height: 1.7em; border-radius: 50%;
+      display: grid; place-items: center; font-size: .72rem; font-weight: 900;
+      color: var(--c-slate); background: transparent; border: 2px solid var(--c-border);
+      transition: background .35s var(--ease), border-color .35s var(--ease), color .35s var(--ease);
+    }
+    .stepper .here {
+      margin-left: .15rem; font-size: .64rem; font-weight: 800; letter-spacing: .06em; color: #fff;
+      background: var(--c-aqua-vivid); padding: .18em .7em; border-radius: 999px;
+      opacity: 0; transform: scale(.8); transition: opacity .3s var(--ease), transform .3s var(--ease);
+    }
+    .stepper li.done { opacity: 1; color: var(--c-teal-deep); }
+    .stepper li.done .dot { background: var(--c-aqua); border-color: var(--c-aqua); color: #fff; }
+    .stepper li.current { opacity: 1; color: var(--c-teal-deep); }
+    .stepper li.current .dot { background: var(--c-aqua-vivid); border-color: var(--c-aqua-vivid); color: #fff; transform: scale(1.08); }
+    .stepper li.current .here { opacity: 1; transform: none; }
+
+    @media (max-width: 900px) {
+      .stepper { left: 50%; top: 12px; transform: translateX(-50%); }
+      .stepper ol { grid-auto-flow: column; gap: .1rem; padding: .35rem .45rem; }
+      .stepper .lbl { display: none; }
+      .stepper li.current .lbl { display: inline; }
+      .stepper .here { display: none; }
+    }
+    @media (max-width: 420px) { .stepper { display: none; } }
+
+    /* ===== セクション土台 ===== */
+    .sec {
+      padding: clamp(4.5rem, 11vw, 9rem) clamp(1.5rem, 7vw, 9rem);
+      display: flex; flex-direction: column; justify-content: center;
+      min-height: 92vh; position: relative; overflow: hidden;
+    }
+    .inner { width: 100%; max-width: 980px; margin: 0 auto; position: relative; z-index: 2; }
+
+    /* ===== 生成アイキャッチ背景（画像があれば自動で乗る／無ければ下のグラデにフォールバック） ===== */
+    .bg-art { position: absolute; inset: 0; z-index: 0; background-size: cover; background-position: center; background-repeat: no-repeat; }
+    .bg-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(115deg, rgba(6,32,30,.72) 0%, rgba(30,154,145,.50) 55%, rgba(45,196,184,.40) 100%); }
+    .sec--dark .bg-art::after { background: linear-gradient(115deg, rgba(6,32,30,.86) 0%, rgba(15,61,58,.72) 100%); }
+
+    /* スクロール時のフェードアップ */
+    .reveal { opacity: 0; transform: translateY(34px); transition: opacity .7s var(--ease), transform .7s var(--ease); }
+    .reveal.in { opacity: 1; transform: none; }
+    .reveal.d1 { transition-delay: .08s; }
+    .reveal.d2 { transition-delay: .16s; }
+    .reveal.d3 { transition-delay: .24s; }
+    .reveal.d4 { transition-delay: .32s; }
+    @media (prefers-reduced-motion: reduce) { .reveal { opacity:1; transform:none; } }
+
+    /* ===== タイポ ===== */
+    .eyebrow-s {
+      font-weight: 700; letter-spacing: 0.22em; text-transform: uppercase;
+      color: var(--c-teal-deep); font-size: clamp(0.78rem, 1.3vw, 1.05rem);
+      margin-bottom: 1.1rem;
+    }
+    h1.tt { font-size: clamp(2.3rem, 6vw, 4.8rem); font-weight: 900; line-height: 1.16; letter-spacing: 0.01em; }
+    h2.tt { font-size: clamp(1.8rem, 4.4vw, 3.4rem); font-weight: 900; line-height: 1.26; }
+    .lead { font-size: clamp(1.05rem, 2vw, 1.5rem); color: var(--c-slate); margin-top: 1.3rem; max-width: 44ch; line-height: 1.75; }
+    .accent { background: linear-gradient(transparent 62%, var(--c-aqua-light) 62%); }
+    .teal { color: var(--c-teal-deep); }
+    .punch { font-size: clamp(1.3rem,3vw,2.3rem); font-weight: 900; line-height:1.5; margin-top: 1.9rem; color: var(--c-teal-deep); }
+
+    ul.bullets { margin-top: 1.8rem; display: grid; gap: 1.1rem; }
+    ul.bullets li {
+      list-style: none; font-size: clamp(1.05rem, 2.2vw, 1.6rem); font-weight: 500;
+      color: var(--c-ink); padding-left: 1.8em; position: relative; line-height: 1.55;
+    }
+    ul.bullets li::before {
+      content: ""; position: absolute; left: 0; top: 0.5em;
+      width: 0.7em; height: 0.7em; border-radius: 3px; background: var(--c-aqua-vivid);
+    }
+
+    /* ===== 配色バリエーション ===== */
+    .sec--aqua { background: var(--grad-aqua-cta); color: #fff; }
+    .sec--aqua .eyebrow-s { color: rgba(255,255,255,0.88); }
+    .sec--aqua .lead { color: rgba(255,255,255,0.95); }
+    .sec--aqua .punch { color:#fff; }
+
+    .sec--dark { background: var(--grad-abyss); color: #fff; }
+    .sec--dark .eyebrow-s { color: var(--c-aqua); }
+    .sec--dark h2.tt { color:#fff; }
+    .sec--dark .lead, .sec--dark p { color: rgba(255,255,255,0.85); }
+    .sec--dark .punch { color:#fff; }
+
+    .sec--mist { background: var(--grad-mist); }
+
+    /* Hero 装飾 */
+    .hero-glow { position:absolute; border-radius:50%; filter: blur(60px); opacity:.5; }
+    .hero-glow.a { width:42vw; height:42vw; background: var(--c-aqua-light); top:-10vw; right:-8vw; }
+    .hero-glow.b { width:34vw; height:34vw; background: var(--c-aqua-deep); bottom:-12vw; left:-6vw; opacity:.4; }
+    .hero-name { margin-top:2.4rem; color:#fff; font-weight:700; font-size: clamp(1rem,2vw,1.4rem); }
+    .hero-meta { margin-top:.6rem; color:rgba(255,255,255,.85); font-weight:600; font-size: clamp(.85rem,1.5vw,1.1rem); letter-spacing:.04em; }
+    .scrollcue { position:absolute; bottom:2.2rem; left:50%; transform:translateX(-50%); color:#fff; opacity:.8; font-size:.8rem; letter-spacing:.15em; text-align:center; }
+    .scrollcue span { display:block; font-size:1.4rem; animation: bob 1.6s var(--ease) infinite; }
+    @keyframes bob { 0%,100%{transform:translateY(0);} 50%{transform:translateY(8px);} }
+
+    /* ===== クリックで開くカード（全ページ共通） ===== */
+    .qcards { display:grid; gap:1.1rem; margin-top:2rem; }
+    .qcard {
+      display:block; width:100%; text-align:left;
+      background: var(--c-mist); border:2px solid var(--c-border); border-radius: var(--radius);
+      padding: clamp(1rem,2.2vw,1.5rem) clamp(1.2rem,2.6vw,1.8rem); cursor:pointer;
+      transition: border-color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
+      font-family: inherit;
+    }
+    .qcard:hover { border-color: var(--c-teal); transform: translateY(-2px); }
+    .sec--dark .qcard { background: rgba(224, 247, 245, .97); border-color: rgba(255,255,255,.22); }
+    .qcard__q { display:block; font-size: clamp(1.1rem,2.3vw,1.65rem); font-weight:800; color: var(--c-teal-deep); }
+    .qcard__q::before { content:"▶ "; color: var(--c-aqua-vivid); }
+    .qcard.is-on .qcard__q::before { content:"▼ "; }
+    .qcard__a { display:none; margin-top:.7rem; font-size: clamp(1.05rem,2.1vw,1.45rem); line-height:1.65; font-weight:800; color: var(--c-aqua-deep); }
+    .qcard.is-on .qcard__a { display:block; animation: fade .3s var(--ease); }
+    @keyframes fade { from { opacity: 0; transform: translateY(8px);} to {opacity:1; transform:none;} }
+
+    /* 対比（2枚のクリックカード） */
+    .qcards.two { grid-template-columns: 1fr 1fr; }
+    @media (max-width: 680px){ .qcards.two { grid-template-columns: 1fr; } }
+    .qcard.bad { background:#FBEDED; border-color:#F0CACA; }
+    .qcard.bad .qcard__q { color:#C0392B; }
+    .qcard.bad .qcard__a { color:#A93226; }
+    .qcard.good { background: var(--c-mist); border-color: var(--c-aqua-vivid); }
+
+    /* アジェンダ（クリックで予告が開く） */
+    .agenda { margin-top: 2rem; display: grid; gap: .9rem; }
+    .agenda-row {
+      width:100%; text-align:left; font-family:inherit; cursor:pointer; background:transparent; border:0;
+      display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: clamp(1rem,2.4vw,2rem);
+      padding: clamp(.9rem,1.8vw,1.3rem) 0; border-bottom: 2px solid var(--c-border);
+      transition: border-color var(--dur-fast) var(--ease);
+    }
+    .agenda-row:hover { border-color: var(--c-aqua-vivid); }
+    .agenda-row .no { font-weight: 900; color: var(--c-teal); font-size: clamp(1.7rem,4vw,3rem); line-height: 1; }
+    .agenda-row .tx { font-weight: 800; font-size: clamp(1.25rem,3vw,2.2rem); color: var(--c-abyss); }
+    .agenda-row .tx em { font-style:normal; color: var(--c-aqua-vivid); font-size:.6em; font-weight:700; margin-left:.5em; }
+    .agenda-row .ans { display:none; color: var(--c-slate); font-weight: 600; font-size: clamp(.95rem,1.7vw,1.2rem); margin-top: .5em; line-height: 1.55; }
+    .agenda-row.is-on .ans { display:block; animation: fade .3s var(--ease); }
+    .agenda-row.is-now { border-color: var(--c-aqua-vivid); }
+    .agenda-row.is-now .no { color: var(--c-aqua-vivid); }
+    .now-badge { display:inline-block; margin-left:.6em; vertical-align: middle; background: var(--c-aqua-vivid); color:#fff; font-weight:800; font-size: clamp(.6rem,1vw,.8rem); letter-spacing:.08em; padding:.25em .8em; border-radius:999px; }
+
+    /* 引用 */
+    .quote {
+      margin-top: 1.4rem; border-left: 6px solid var(--c-aqua-vivid); padding: .5rem 0 .5rem 1.6rem;
+      font-size: clamp(1.25rem,3vw,2.1rem); font-weight: 800; line-height: 1.55; color: #fff;
+    }
+    .quote small { display:block; font-size: .48em; font-weight: 500; color: rgba(255,255,255,.7); margin-top:.9rem; line-height:1.6; }
+
+    /* 締めの一言・フッター */
+    .closing { margin-top:1.9rem; color:#fff; font-weight:800; font-size:clamp(1.15rem,2.4vw,1.9rem); }
+    .footer { background: #06201E; color: rgba(255,255,255,.55); text-align:center; padding: 2.4rem 1.5rem; font-size:.82rem; letter-spacing:.05em; }
+  </style>
+</head>
+<body>
+  <div class="ui-progress" id="progress"></div>
+  <div class="ui-logo">HARUKA FILM</div>
+  <div class="ui-tip" id="tip">▶ のカードをクリックすると答えが開きます</div>
+
+  <!-- 現在地ステッパー（スクロールで「今ここ」が移動） -->
+  <nav class="stepper" id="stepper" aria-label="アジェンダ進捗">
+    <ol>
+      <li data-step="1"><span class="dot">1</span><span class="lbl">経験</span><span class="here">今ここ</span></li>
+      <li data-step="2"><span class="dot">2</span><span class="lbl">記録</span><span class="here">今ここ</span></li>
+      <li data-step="3"><span class="dot">3</span><span class="lbl">設計</span><span class="here">今ここ</span></li>
+      <li data-step="4"><span class="dot">4</span><span class="lbl">分業</span><span class="here">今ここ</span></li>
+    </ol>
+  </nav>
+
+  <!-- 1. Hero -->
+  <section class="sec sec--aqua">
+    <div class="hero-glow a"></div>
+    <div class="hero-glow b"></div>
+    <div class="bg-art" style="background-image:url('assets/images/generated/hero-bg.png')"></div>
+    <div class="inner">
+      <p class="eyebrow-s reveal">CLAUDE CODE 談義 ／ PART 2</p>
+      <h1 class="tt reveal d1">経験 × 記録 × 設計 × 分業</h1>
+      <p class="lead reveal d2">AIを「ただ便利」で終わらせず、<b>“効く道具”</b>に変える4つの考え方（20分）</p>
+      <p class="hero-name reveal d3">髙橋 聖（ひーくん）／ HARUKA FILM 代表</p>
+      <p class="hero-meta reveal d3">6/15(月) 20:00–22:00 ・ oVice 9階</p>
+    </div>
+    <div class="scrollcue"><span>↓</span>SCROLL</div>
+  </section>
+
+  <!-- 2. アジェンダ（行をクリックで予告が開く） -->
+  <section class="sec sec--mist">
+    <div class="inner">
+      <p class="eyebrow-s reveal">今日話すこと ／ AGENDA</p>
+      <h2 class="tt reveal d1">持ち帰ってほしいのは、<span class="accent">4つ</span>。</h2>
+      <div class="agenda">
+        <button class="agenda-row is-on reveal d1" type="button">
+          <div class="no">01</div>
+          <div class="tx">経験 <em>クリックで予告</em>
+            <span class="ans">AIは優秀。でも、あなたの経験にはかなわない。自分の棚卸しが、道具の質を決める。</span>
+          </div>
+        </button>
+        <button class="agenda-row reveal d2" type="button">
+          <div class="no">02</div>
+          <div class="tx">記録 <em>クリックで予告</em>
+            <span class="ans">記録＝セカンドブレイン。あなたの記憶をAIに託すと、毎回の精度が上がる。鍵はObsidian。</span>
+          </div>
+        </button>
+        <button class="agenda-row reveal d3" type="button">
+          <div class="no">03</div>
+          <div class="tx">設計 <em>クリックで予告</em>
+            <span class="ans">ハーネスエンジニアリング。AIが賢く働ける“環境”を周りに整える。AIが成長するのではなく、AIが働く仕組みが成長していく。</span>
+          </div>
+        </button>
+        <button class="agenda-row reveal d4" type="button">
+          <div class="no">04</div>
+          <div class="tx">分業 <em>クリックで予告</em>
+            <span class="ans">サブエージェント。一人のAIに全部任せず、役割ごとにAIを分ける。経営・マーケ・お客様目線・反対役…複数の立場で意見を集める。“AI会社”という発想。</span>
+          </div>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. THEME1 区切り -->
+  <section class="sec sec--aqua" data-theme="1">
+    <div class="hero-glow a" style="opacity:.35;"></div>
+    <div class="bg-art" style="background-image:url('assets/images/generated/theme-experience-bg.png')"></div>
+    <div class="inner">
+      <p class="eyebrow-s reveal" style="font-size:clamp(.9rem,1.6vw,1.2rem);letter-spacing:.2em;">THEME 1</p>
+      <h1 class="tt reveal d1">経験</h1>
+      <p class="lead reveal d2">AIは優秀。でも、あなたの経験にはかなわない。</p>
+    </div>
+  </section>
+
+  <!-- 4. つかみ -->
+  <section class="sec sec--dark">
+    <div class="inner">
+      <p class="eyebrow-s reveal">問題提起</p>
+      <h2 class="tt reveal d1">AIは、すごく優秀。<br>でも——<span class="accent" style="background:linear-gradient(transparent 60%, rgba(45,196,184,.5) 60%);">何が足りない？</span></h2>
+      <div class="qcards">
+        <button class="qcard reveal d2" type="button">
+          <span class="qcard__q">AIに足りないものは？</span>
+          <span class="qcard__a">経験には、かなわない。指示すればそれっぽい道具はすぐ作れる。でも“細部”を決めるのは、あなたの経験です。</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. 対比 -->
+  <section class="sec">
+    <div class="inner">
+      <p class="eyebrow-s reveal">なぜ差がつく？ ／ 動画編集ツールを例に</p>
+      <h2 class="tt reveal d1">同じ「動画編集ツール」でも、<br><span class="accent">作る人</span>で別物になる。</h2>
+      <div class="qcards two">
+        <button class="qcard bad reveal d1" type="button">
+          <span class="qcard__q">専門知識ナシで作ると？</span>
+          <span class="qcard__a">それっぽくは動く。でも現場で「ちょっと違う…」。使い勝手も仕上がりも、細部が噛み合わない。</span>
+        </button>
+        <button class="qcard good reveal d2" type="button">
+          <span class="qcard__q">経験者が作ると？</span>
+          <span class="qcard__a">動画編集を経験し、チームを回した人が作ると——使い勝手から仕上がりまで、現場に“ハマる”道具になる。</span>
+        </button>
+      </div>
+      <p class="punch reveal d2">細部の差は、経験の差。</p>
+    </div>
+  </section>
+
+  <!-- 6. 現場の声 -->
+  <section class="sec sec--dark">
+    <div class="inner">
+      <p class="eyebrow-s reveal">現場から ／ いちばん多く届く声</p>
+      <h2 class="tt reveal d1">「使う人が作った道具」は、<br><span class="accent" style="background:linear-gradient(transparent 60%, rgba(45,196,184,.5) 60%);">どうだった？</span></h2>
+      <div class="qcards">
+        <button class="qcard reveal d2" type="button">
+          <span class="qcard__q">現場から、いちばん多く届く声は？</span>
+          <span class="qcard__a">「AIに任せただけの道具と、現場を知る人が観点を込めた道具は、ぜんぜん別物だった」——使っている本人たちが、いちばんそう言います。</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7. だから棚卸し -->
+  <section class="sec sec--mist">
+    <div class="inner">
+      <p class="eyebrow-s reveal">だから ／ AIを“効く道具”にする条件</p>
+      <h2 class="tt reveal d1">使い倒す前に、<span class="accent">自分を棚卸し</span>する。</h2>
+      <div class="qcards">
+        <button class="qcard reveal d1" type="button">
+          <span class="qcard__q">AIに渡すと“効く”ものは？</span>
+          <span class="qcard__a">専門知識・過去の経験・自分なりの判断基準。つまり、自分の中にある“観点”。</span>
+        </button>
+        <button class="qcard reveal d2" type="button">
+          <span class="qcard__q">それを、どうすると道具になる？</span>
+          <span class="qcard__a">棚卸しして言語化し、うまく伝える。伝わった分だけ、ツールは強くなる。</span>
+        </button>
+      </div>
+      <p class="punch reveal d2">AIは武器。武器を活かすのは、あなたの経験。</p>
+    </div>
+  </section>
+
+  <!-- 8. まとめ -->
+  <section class="sec sec--aqua">
+    <div class="hero-glow b" style="opacity:.3;"></div>
+    <div class="inner">
+      <p class="eyebrow-s reveal">THEME 1 ／ まとめ</p>
+      <h2 class="tt reveal d1">結局、いちばん大事なことは？</h2>
+      <div class="qcards">
+        <button class="qcard reveal d1" type="button">
+          <span class="qcard__q">この1テーマの結論は？</span>
+          <span class="qcard__a">いちばん大事なのは「自分を磨く」こと。① 目の前の仕事に一生懸命取り組む ② 本を読んで自己学習に励む ③ セミナーで新しい知識・感化を1つ持ち帰る。</span>
+        </button>
+      </div>
+      <p class="closing reveal d3">「Claude Codeを使い倒す」より、まず「自分を磨く」。</p>
+    </div>
+  </section>
+
+  <!-- ============ THEME 2 記録 ============ -->
+
+  <!-- 9. THEME2 区切り -->
+  <section class="sec sec--aqua" data-theme="2">
+    <div class="hero-glow a" style="opacity:.35;"></div>
+    <div class="bg-art" style="background-image:url('assets/images/generated/theme-record-bg.png')"></div>
+    <div class="inner">
+      <p class="eyebrow-s reveal" style="font-size:clamp(.9rem,1.6vw,1.2rem);letter-spacing:.2em;">THEME 2</p>
+      <h1 class="tt reveal d1">記録</h1>
+      <p class="lead reveal d2">あなたの記憶をAIに託す。＝ セカンドブレイン。</p>
+    </div>
+  </section>
+
+  <!-- 10. 問題提起：プロンプトだけだと -->
+  <section class="sec sec--dark">
+    <div class="inner">
+      <p class="eyebrow-s reveal">問題提起 ／ よくある聞き方</p>
+      <h2 class="tt reveal d1">「おすすめのお店、教えて」<br>——これ、<span class="accent" style="background:linear-gradient(transparent 60%, rgba(45,196,184,.5) 60%);">何が惜しい？</span></h2>
+      <div class="qcards">
+        <button class="qcard reveal d2" type="button">
+          <span class="qcard__q">このプロンプト、何が足りない？</span>
+          <span class="qcard__a">AIは“一般知識”だけで答えようとする。前にAさんと行った店も、Aさんの好みも知らないまま。だから、当たり障りのない提案になる。</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 11. 記録があると変わる（対比） -->
+  <section class="sec">
+    <div class="inner">
+      <p class="eyebrow-s reveal">記録があると ／ お店選びを例に</p>
+      <h2 class="tt reveal d1">同じ質問でも、<span class="accent">記録</span>があると精度が変わる。</h2>
+      <div class="qcards two">
+        <button class="qcard bad reveal d1" type="button">
+          <span class="qcard__q">記録ナシだと？</span>
+          <span class="qcard__a">AIが知っている一般情報だけ。毎回ゼロから。誰と・何が好きか、が反映されない。</span>
+        </button>
+        <button class="qcard good reveal d2" type="button">
+          <span class="qcard__q">記録アリだと？</span>
+          <span class="qcard__a">「前回Aさんと行ったイタリアンが好評」「Aさんはイタリアン好き／チーズ苦手」——この記録が効いて、次の一軒の精度が上がる。</span>
+        </button>
+      </div>
+      <p class="punch reveal d2">毎回ぜんぶ伝えるのは、続くと大変。</p>
+    </div>
+  </section>
+
+  <!-- 12. だから託す＝セカンドブレイン -->
+  <section class="sec sec--mist">
+    <div class="inner">
+      <p class="eyebrow-s reveal">だから ／ 考え方</p>
+      <h2 class="tt reveal d1">自分の考えと記録を、<br><span class="accent">どこかに託す</span>。</h2>
+      <div class="qcards">
+        <button class="qcard reveal d1" type="button">
+          <span class="qcard__q">毎回伝え直さずに済ませるには？</span>
+          <span class="qcard__a">自分の考え・これまでの記録を“外”に置いておく。AIが毎回そこを参照できれば、伝え直しはいらない。</span>
+        </button>
+        <button class="qcard reveal d2" type="button">
+          <span class="qcard__q">この考え方を、何と呼ぶ？</span>
+          <span class="qcard__a">セカンドブレイン（第二の脳）。ノート術でもよく言われる発想。これをClaude Code／AIの中で活かす。</span>
+        </button>
+      </div>
+      <p class="punch reveal d2">記録 ＝ セカンドブレイン。</p>
+    </div>
+  </section>
+
+  <!-- 13. Obsidian 登場 -->
+  <section class="sec sec--dark">
+    <div class="inner">
+      <p class="eyebrow-s reveal">適したツールは？</p>
+      <h2 class="tt reveal d1">AIの中でセカンドブレインを表現する、<br><span class="accent" style="background:linear-gradient(transparent 60%, rgba(45,196,184,.5) 60%);">最適なツールは？</span></h2>
+      <div class="qcards">
+        <button class="qcard reveal d2" type="button">
+          <span class="qcard__q">その、もったいぶった答えは？</span>
+          <span class="qcard__a">Obsidian（オブシディアン）。無料で使えるMarkdownのメモ帳。でも、ただのメモ帳と侮ってはいけません。</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 14. Obsidianの何がすごい -->
+  <section class="sec">
+    <div class="inner">
+      <p class="eyebrow-s reveal">Obsidian ／ ただのメモ帳じゃない</p>
+      <h2 class="tt reveal d1">情報が<span class="accent">紐づく</span>から、記録が拾いやすい。</h2>
+      <div class="qcards two">
+        <button class="qcard bad reveal d1" type="button">
+          <span class="qcard__q">ふつうのメモ帳は？</span>
+          <span class="qcard__a">情報がバラバラに置かれるだけ。あとから「Aさん関連」を辿るのが大変。</span>
+        </button>
+        <button class="qcard good reveal d2" type="button">
+          <span class="qcard__q">Obsidianは？</span>
+          <span class="qcard__a">Markdown式でAIと親和性が高い。情報同士がリンクで紐づく設計。「Aさん」を辿れば、過去のAさんの情報がぜんぶつながる。</span>
+        </button>
+      </div>
+      <p class="punch reveal d2">だからAIに渡す“一次情報”として、すごく優秀。</p>
+    </div>
+  </section>
+
+  <!-- 15. 記録 まとめ -->
+  <section class="sec sec--aqua">
+    <div class="hero-glow b" style="opacity:.3;"></div>
+    <div class="inner">
+      <p class="eyebrow-s reveal">THEME 2 ／ まとめ</p>
+      <h2 class="tt reveal d1">今日、1つ覚えて帰るなら？</h2>
+      <div class="qcards">
+        <button class="qcard reveal d1" type="button">
+          <span class="qcard__q">この1テーマの結論は？</span>
+          <span class="qcard__a">記録＝セカンドブレイン。あなたの記憶をAIに託せば、毎回の精度が上がる。その器に最適なのがObsidian——無料で、今日から始められる。</span>
+        </button>
+      </div>
+      <p class="closing reveal d3">「Obsidian」、ひとつ覚えて帰ってください。</p>
+    </div>
+  </section>
+
+  <!-- ============ THEME 3 設計（ハーネスエンジニアリング） ============ -->
+
+  <!-- 16. THEME3 区切り -->
+  <section class="sec sec--aqua" data-theme="3">
+    <div class="hero-glow a" style="opacity:.35;"></div>
+    <div class="bg-art" style="background-image:url('assets/images/generated/theme-design-bg.png')"></div>
+    <div class="inner">
+      <p class="eyebrow-s reveal" style="font-size:clamp(.9rem,1.6vw,1.2rem);letter-spacing:.2em;">THEME 3</p>
+      <h1 class="tt reveal d1">設計</h1>
+      <p class="lead reveal d2">ハーネスエンジニアリング ── AIが賢く働ける“環境”をつくる。</p>
+    </div>
+  </section>
+
+  <!-- 17. ハーネスエンジニアリングとは -->
+  <section class="sec sec--dark">
+    <div class="inner">
+      <p class="eyebrow-s reveal">言葉は難しそう、でも</p>
+      <h2 class="tt reveal d1">ハーネスエンジニアリング、<br><span class="accent" style="background:linear-gradient(transparent 60%, rgba(45,196,184,.5) 60%);">って何？</span></h2>
+      <div class="qcards">
+        <button class="qcard reveal d2" type="button">
+          <span class="qcard__q">ひとことで言うと？</span>
+          <span class="qcard__a">AIが賢く働ける“環境”を、周りに作ってあげること。考え方そのものは、それほど難しくありません。</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 18. 新入社員の例（問題提起） -->
+  <section class="sec">
+    <div class="inner">
+      <p class="eyebrow-s reveal">問題提起 ／ 新しく入った社員に</p>
+      <h2 class="tt reveal d1">「この仕事お願いします」<br>——<span class="accent">それだけ</span>だと、どうなる？</h2>
+      <div class="qcards">
+        <button class="qcard reveal d1" type="button">
+          <span class="qcard__q">何が足りない状態？</span>
+          <span class="qcard__a">目的が分からない／過去の資料が見られない／使える道具が分からない／作業の順番が分からない／完成したかを確認する基準もない。</span>
+        </button>
+        <button class="qcard reveal d2" type="button">
+          <span class="qcard__q">この状態だと、結果は？</span>
+          <span class="qcard__a">どれだけ優秀な人でも、安定した仕事はできない。AIも同じ。「いい感じに作って」だけでは、毎回違う結果が返ってくる。</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 19. だから環境を作る＝ハーネス -->
+  <section class="sec sec--mist">
+    <div class="inner">
+      <p class="eyebrow-s reveal">だから ／ AIの周りに環境を作る</p>
+      <h2 class="tt reveal d1">この仕組み全体が、<span class="accent">ハーネス</span>。</h2>
+      <div class="qcards">
+        <button class="qcard reveal d1" type="button">
+          <span class="qcard__q">AIの周りに、何を用意する？</span>
+          <span class="qcard__a">・過去の記録を読めるようにする ・仕事のルールを決める ・作業の手順を用意する ・使えるツールを渡す ・途中で確認する仕組みを作る ・間違いを見つける基準を用意する ・次にやることを記録させる。</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 20. ハーネス＝馬具・手綱（比喩） -->
+  <section class="sec sec--dark">
+    <div class="inner">
+      <p class="eyebrow-s reveal">語源 ／ ハーネスとは</p>
+      <h2 class="tt reveal d1">ハーネス＝<span class="accent" style="background:linear-gradient(transparent 60%, rgba(45,196,184,.5) 60%);">馬具・手綱</span>。</h2>
+      <div class="qcards">
+        <button class="qcard reveal d2" type="button">
+          <span class="qcard__q">馬具・手綱で、何をする？</span>
+          <span class="qcard__a">馬を無理やり動かすのではなく、進む方向を伝え、安全に力を発揮できるようにする。AIも同じ。細かく操作し続けるのではなく、力を出せる“枠”を整える。</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 21. AIに整える4つ → 自走 -->
+  <section class="sec">
+    <div class="inner">
+      <p class="eyebrow-s reveal">整える ／ そして自走へ</p>
+      <h2 class="tt reveal d1">枠を整えると、AIは<span class="accent">自走</span>しはじめる。</h2>
+      <div class="qcards two">
+        <button class="qcard good reveal d1" type="button">
+          <span class="qcard__q">仕組みとして整える4つは？</span>
+          <span class="qcard__a">どこへ向かうのか／何を使ってよいのか／どこまで自分で判断してよいのか／どの状態になれば完成なのか。</span>
+        </button>
+        <button class="qcard good reveal d2" type="button">
+          <span class="qcard__q">するとAIはどう変わる？</span>
+          <span class="qcard__a">一つの指示を処理するだけの道具 → 自分で状況を確認し、必要な情報を探し、作業を進め、結果を確認する存在へ。これがAIの自走。</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 22. 誤解を解く：賢くなるのではなく仕組みが育つ -->
+  <section class="sec sec--dark">
+    <div class="inner">
+      <p class="eyebrow-s reveal">いちばん伝えたい ／ よくある誤解</p>
+      <h2 class="tt reveal d1">「使うほど勝手に賢くなる」<br>——<span class="accent" style="background:linear-gradient(transparent 60%, rgba(45,196,184,.5) 60%);">ではありません</span>。</h2>
+      <div class="qcards">
+        <button class="qcard reveal d1" type="button">
+          <span class="qcard__q">では、どう伝えるのが正しい？</span>
+          <span class="qcard__a">「使った経験をルールや記録として仕組みに戻すことで、次の仕事が上手になる」。AIの中身そのものが学習するわけではありません。</span>
+        </button>
+        <button class="qcard reveal d2" type="button">
+          <span class="qcard__q">人間がやる“改善”とは？</span>
+          <span class="qcard__a">・失敗を記録する ・良かった方法を残す ・指示書を改善する ・確認項目を追加する ・使用するツールを整える。これを続けると、AIの働き方が少しずつ良くなる。</span>
+        </button>
+      </div>
+      <p class="punch reveal d2">AIが成長するのではなく、AIが働く“仕組み”が成長していく。</p>
+    </div>
+  </section>
+
+  <!-- 23. 具体例：資料づくり -->
+  <section class="sec">
+    <div class="inner">
+      <p class="eyebrow-s reveal">具体例 ／ Claude Code に資料を作らせる</p>
+      <h2 class="tt reveal d1">「セミナー資料を作って」だけ vs <span class="accent">仕組みあり</span>。</h2>
+      <div class="qcards two">
+        <button class="qcard bad reveal d1" type="button">
+          <span class="qcard__q">最初の状態（お願いだけ）だと？</span>
+          <span class="qcard__a">文字量が多い／初心者には難しい／いつもの話し方ではない／過去の資料と表現が違う。</span>
+        </button>
+        <button class="qcard good reveal d2" type="button">
+          <span class="qcard__q">仕組みを作ると？</span>
+          <span class="qcard__a">1枚に1内容／専門用語に例え話／過去のセミナー資料を参照／初心者目線で見直す／完成後に文字量を確認／修正を次回のルールに追加。次からはこれを最初から使う。</span>
+        </button>
+      </div>
+      <p class="punch reveal d2">毎回ゼロから指示しなくても、“あなたらしい資料”に近づく。</p>
+    </div>
+  </section>
+
+  <!-- 24. 設計 まとめ -->
+  <section class="sec sec--aqua">
+    <div class="hero-glow b" style="opacity:.3;"></div>
+    <div class="inner">
+      <p class="eyebrow-s reveal">THEME 3 ／ まとめ</p>
+      <h2 class="tt reveal d1">何への“変化”か？</h2>
+      <div class="qcards">
+        <button class="qcard reveal d1" type="button">
+          <span class="qcard__q">この1テーマの結論は？</span>
+          <span class="qcard__a">「プロンプトを上手に書く」から、「AIが上手に働ける仕組みを作る」へ。これがハーネスエンジニアリング＝設計。</span>
+        </button>
+      </div>
+      <p class="closing reveal d3">プロンプトを磨くより、“働く環境”を整える。</p>
+    </div>
+  </section>
+
+  <!-- ============ THEME 4 分業（サブエージェント） ============ -->
+
+  <!-- 25. THEME4 区切り -->
+  <section class="sec sec--aqua" data-theme="4">
+    <div class="hero-glow a" style="opacity:.35;"></div>
+    <div class="bg-art" style="background-image:url('assets/images/generated/theme-subagent-bg.png')"></div>
+    <div class="inner">
+      <p class="eyebrow-s reveal" style="font-size:clamp(.9rem,1.6vw,1.2rem);letter-spacing:.2em;">THEME 4</p>
+      <h1 class="tt reveal d1">分業</h1>
+      <p class="lead reveal d2">サブエージェント ── 一人のAIではなく、役割ごとに分けて任せる。</p>
+    </div>
+  </section>
+
+  <!-- 26. サブエージェントとは -->
+  <section class="sec sec--dark">
+    <div class="inner">
+      <p class="eyebrow-s reveal">まず ／ 言葉の意味</p>
+      <h2 class="tt reveal d1">サブエージェント、<br><span class="accent" style="background:linear-gradient(transparent 60%, rgba(45,196,184,.5) 60%);">って何？</span></h2>
+      <div class="qcards">
+        <button class="qcard reveal d2" type="button">
+          <span class="qcard__q">ひとことで言うと？</span>
+          <span class="qcard__a">一つのAIに全部を任せるのではなく、役割ごとにAIを分けて、それぞれに仕事を担当させる仕組み。</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 27. 問題提起：一人だと偏る（対比） -->
+  <section class="sec">
+    <div class="inner">
+      <p class="eyebrow-s reveal">問題提起 ／ 新サービスの意見を聞くとき</p>
+      <h2 class="tt reveal d1">「意見をください」を、<br><span class="accent">一人</span>に聞く vs <span class="accent">役割</span>で分ける。</h2>
+      <div class="qcards two">
+        <button class="qcard bad reveal d1" type="button">
+          <span class="qcard__q">一人のAIだけに聞くと？</span>
+          <span class="qcard__a">答えは返ってくる。でも、似たような方向の意見に偏りがち。一人では見落としも生まれる。</span>
+        </button>
+        <button class="qcard good reveal d2" type="button">
+          <span class="qcard__q">役割を分けて聞くと？</span>
+          <span class="qcard__a">経営者／マーケ／お客様目線／リスク確認／初心者目線／反対役。一つの物事に、複数の立場から意見が集まる。</span>
+        </button>
+      </div>
+      <p class="punch reveal d2">違う役割のAIが、自分の見落としに気づかせてくれる。</p>
+    </div>
+  </section>
+
+  <!-- 28. AI執事を見せる -->
+  <section class="sec sec--mist">
+    <div class="inner">
+      <p class="eyebrow-s reveal">実物 ／ 私のAI執事</p>
+      <h2 class="tt reveal d1">説明より、<span class="accent">実物</span>を見てもらいます。</h2>
+      <div class="qcards">
+        <button class="qcard reveal d1" type="button">
+          <span class="qcard__q">AI執事に、何を与えている？</span>
+          <span class="qcard__a">それぞれのAIに、人格・役割・考える立場を与えている。何かを判断するときは、一人ではなく、複数の執事に立場別の意見を出してもらう。</span>
+        </button>
+        <button class="qcard reveal d2" type="button">
+          <span class="qcard__q">最終的に決めるのは？</span>
+          <span class="qcard__a">もちろん私。AIに答えを決めてもらうのではなく、自分がより良い判断をするために、複数の視点＝AIの知見を借りる。これが使っている理由。</span>
+        </button>
+      </div>
+      <p class="punch reveal d2">AIに決めさせるのではなく、自分の判断のために視点を借りる。</p>
+    </div>
+  </section>
+
+  <!-- 29. 伝え方の注意：数より設計（対比） -->
+  <section class="sec sec--dark">
+    <div class="inner">
+      <p class="eyebrow-s reveal">注意 ／ よくある勘違い</p>
+      <h2 class="tt reveal d1">「AIが多いほど正しい」<br>——<span class="accent" style="background:linear-gradient(transparent 60%, rgba(45,196,184,.5) 60%);">とは限らない</span>。</h2>
+      <div class="qcards two">
+        <button class="qcard bad reveal d1" type="button">
+          <span class="qcard__q">何人作っても、こうだと意味がない？</span>
+          <span class="qcard__a">同じ情報・同じ指示で考えさせると、似た意見が並ぶだけ。人数を増やしても視点は増えない。</span>
+        </button>
+        <button class="qcard good reveal d2" type="button">
+          <span class="qcard__q">多角的な視点を作る設計とは？</span>
+          <span class="qcard__a">・異なる役割を与える ・異なる判断基準を持たせる ・賛成だけでなく反対役を置く ・根拠を示させる ・最終判断は人間が行う。</span>
+        </button>
+      </div>
+      <p class="punch reveal d2">本質は「何人作るか」ではなく、「異なる視点が生まれる役割を設計すること」。</p>
+    </div>
+  </section>
+
+  <!-- 30. AI会社を作る -->
+  <section class="sec">
+    <div class="inner">
+      <p class="eyebrow-s reveal">最近よく聞く ／ 「AI会社を作る」</p>
+      <h2 class="tt reveal d1">あれは、AIが会社を<span class="accent">設立する</span>話ではない。</h2>
+      <div class="qcards">
+        <button class="qcard reveal d1" type="button">
+          <span class="qcard__q">じゃあ、どういう意味？</span>
+          <span class="qcard__a">会社に経営・営業・広報・制作・確認の担当がいるように、AIにも役割を与えて、チームのように動かす考え方。</span>
+        </button>
+      </div>
+      <p class="punch reveal d2">一人のAIと会話する段階から、AIのチームを動かす段階へ。これが次のステージ。</p>
+    </div>
+  </section>
+
+  <!-- 31. 分業 まとめ -->
+  <section class="sec sec--aqua">
+    <div class="hero-glow b" style="opacity:.3;"></div>
+    <div class="inner">
+      <p class="eyebrow-s reveal">THEME 4 ／ まとめ</p>
+      <h2 class="tt reveal d1">この1テーマ、何を持ち帰る？</h2>
+      <div class="qcards">
+        <button class="qcard reveal d1" type="button">
+          <span class="qcard__q">この1テーマの結論は？</span>
+          <span class="qcard__a">役割を分けて、複数の立場から意見を集める。大事なのはAIの数ではなく、異なる視点が生まれる“役割の設計”。決めるのは、いつも自分。</span>
+        </button>
+      </div>
+      <p class="closing reveal d3">一人のAIと話すより、AIのチームに意見をもらう。</p>
+    </div>
+  </section>
+
+  <!-- ============ 全体まとめ ============ -->
+
+  <!-- 32. まとめ区切り：4つの階段 -->
+  <section class="sec sec--aqua" data-theme="5">
+    <div class="hero-glow a"></div>
+    <div class="hero-glow b"></div>
+    <div class="inner">
+      <p class="eyebrow-s reveal">まとめ ／ 4つは、ひと続きの成長の階段</p>
+      <h2 class="tt reveal d1">経験 → 記録 → 設計 → 分業。</h2>
+      <p class="lead reveal d2" style="max-width:48ch;">今日話したのは、Claude Codeを活かす<b>4つの段階</b>。バラバラの話ではなく、下から順に積み上がる、ひとつの階段です。</p>
+      <ul class="bullets reveal d3" style="color:#fff;">
+        <li style="color:#fff;"><b>① 経験</b>──まず使う。うまくいかなかったことも含め、一つずつ積む。</li>
+        <li style="color:#fff;"><b>② 記録</b>──考えと経験をセカンドブレインに残す。一般論から“自分に合った答え”へ。</li>
+        <li style="color:#fff;"><b>③ 設計</b>──ハーネスで、AIが自走できる環境をつくる。毎回指示から、ルールで動く状態へ。</li>
+        <li style="color:#fff;"><b>④ 分業</b>──役割を与え、複数の視点をもらう。一人のAIから、AIのチームへ。</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 33. その先の世界 -->
+  <section class="sec sec--dark">
+    <div class="inner">
+      <p class="eyebrow-s reveal">この階段の先 ／ あるのは、こういう世界</p>
+      <h2 class="tt reveal d1">エージェント開発を続けた、<br><span class="accent" style="background:linear-gradient(transparent 60%, rgba(45,196,184,.5) 60%);">その先</span>。</h2>
+      <div class="qcards">
+        <button class="qcard reveal d1" type="button">
+          <span class="qcard__q">その先には、何がある？</span>
+          <span class="qcard__a">・作業の自動化 ・繰り返し処理 ・複数エージェントの連携 ・人間の確認を含めた業務フロー。ただし、ここまで作るには、ある程度の経験と設計する力が必要。</span>
+        </button>
+        <button class="qcard reveal d2" type="button">
+          <span class="qcard__q">まだ届いていない人は、焦るべき？</span>
+          <span class="qcard__a">焦る必要はありません。大切なのは「その先にこういう世界がある」と知っておくこと。今いる場所は、人によって違っていい。</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 34. 最後の一言：すべては経験から -->
+  <section class="sec sec--aqua">
+    <div class="hero-glow b" style="opacity:.35;"></div>
+    <div class="inner">
+      <p class="eyebrow-s reveal">最後に ／ あなたの現在地から</p>
+      <h2 class="tt reveal d1">一気に完成させなくていい。<br><span class="accent">今日の一歩</span>を、着実に。</h2>
+      <div class="qcards">
+        <button class="qcard reveal d1" type="button">
+          <span class="qcard__q">最初の一歩は、どれくらいでいい？</span>
+          <span class="qcard__a">Claude Codeに一つ頼むだけでも、十分な一歩。そこから経験を積み、記録を残し、環境を整え、少しずつ役割を任せていく。</span>
+        </button>
+      </div>
+      <p class="punch reveal d2">結局、すべての土台は「経験」。一つの経験が次の仕組みを作り、一つの記録がAIを“自分に合った存在”へ変える。</p>
+      <p class="closing reveal d3">あなたの現在地に合わせて。AIと一緒にできることを増やし、仕事も人生も、より豊かに。</p>
+    </div>
+  </section>
+
+  <footer class="footer">HARUKA FILM ／ Claude Code 談義 Part2</footer>
+
+  <script>
+    (() => {
+      "use strict";
+
+      // スクロール進捗バー
+      const progress = document.getElementById("progress");
+      const onScroll = () => {
+        const h = document.documentElement;
+        const max = h.scrollHeight - h.clientHeight;
+        progress.style.width = (max > 0 ? (h.scrollTop / max) * 100 : 0) + "%";
+      };
+      // 現在地ステッパー：表示中のテーマに「今ここ」を移す
+      const markers = Array.from(document.querySelectorAll("[data-theme]"));
+      const steps = Array.from(document.querySelectorAll(".stepper li"));
+      const setStep = () => {
+        const line = window.scrollY + window.innerHeight * 0.4; // 画面上から4割の位置で判定
+        let cur = 0; // 0=導入, 1-4=各テーマ, 5=まとめ
+        markers.forEach((m) => { if (m.offsetTop <= line) cur = +m.dataset.theme; });
+        steps.forEach((li) => {
+          const n = +li.dataset.step;
+          li.classList.toggle("current", cur >= 1 && cur <= 4 && n === cur);
+          li.classList.toggle("done", (cur >= 5 && n <= 4) || (cur <= 4 && n < cur));
+        });
+      };
+
+      document.addEventListener("scroll", () => { onScroll(); setStep(); }, { passive: true });
+      window.addEventListener("resize", setStep, { passive: true });
+      onScroll();
+      setStep();
+
+      // スクロールでフェードアップ
+      const io = new IntersectionObserver((entries) => {
+        entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
+      }, { threshold: 0.18 });
+      document.querySelectorAll(".reveal").forEach((el) => io.observe(el));
+
+      // クリックで開くカード（qcard / agenda-row 共通）
+      const clickable = ".qcard, .agenda-row";
+      document.querySelectorAll(clickable).forEach((card) => {
+        card.setAttribute("aria-expanded", card.classList.contains("is-on") ? "true" : "false");
+        card.addEventListener("click", () => {
+          const on = card.classList.toggle("is-on");
+          card.setAttribute("aria-expanded", String(on));
+        });
+      });
+
+      // 操作ヒントは数秒で自動的に薄く
+      const tip = document.getElementById("tip");
+      const hideTip = () => tip.classList.add("hide");
+      setTimeout(hideTip, 5000);
+      document.addEventListener("click", (e) => { if (e.target.closest(clickable)) hideTip(); }, { once: true });
+    })();
+  </script>
+</body>
+</html>
